@@ -55,6 +55,19 @@ $Matrix = @{
     WhiteDim = "$ESC[38;2;130;150;140m"   # fainter hint (labels, plain files)
 }
 
+# OSC color escapes: unlike RawUI.BackgroundColor, these repaint the
+# terminal's actual viewport background/foreground/cursor, which is what
+# kills the classic console's navy-blue default. ST terminator is ESC "\".
+$OSCbg    = "$ESC]11;rgb:00/00/00$ESC\"    # background -> true black
+$OSCfg    = "$ESC]10;rgb:cd/dc/d2$ESC\"    # foreground -> faint off-white
+$OSCcur   = "$ESC]12;rgb:00/ff/41$ESC\"    # cursor    -> matrix green
+$OSCreset = "$ESC]110$ESC\$ESC]111$ESC\$ESC]112$ESC\"  # restore defaults
+
+function Write-TerminalSeq {
+    param([string]$Seq)
+    try { [Console]::Write($Seq) } catch { }
+}
+
 # Prompt arrow: a fancy chevron in modern terminals, plain '>' elsewhere.
 $Arrow = if ($env:WT_SESSION -or $env:TERM_PROGRAM) { [char]0x276F } else { '>' }
 
@@ -233,33 +246,47 @@ Set-Alias mecho matrix-echo
 function Set-MatrixColors {
     $Host.UI.RawUI.BackgroundColor = 'Black'
     $Host.UI.RawUI.ForegroundColor = 'Green'
+    [Console]::BackgroundColor = 'Black'
+    [Console]::ForegroundColor = 'Green'
+    # OSC 10/11/12 actually repaint the terminal viewport (works in
+    # Windows Terminal and in the classic console once VT is enabled).
+    Write-TerminalSeq $OSCbg
+    Write-TerminalSeq $OSCfg
+    Write-TerminalSeq $OSCcur
 }
 
 function Enable-MatrixTheme {
     $script:MatrixMode = $true
     Set-MatrixColors
     Clear-MatrixScreen
-    Write-Host "$($Matrix.Green)matrix mode on$($Matrix.Reset)"
+    Write-Host "$($Matrix.Green)matrix mode on  (black background, green prompt)$($Matrix.Reset)"
 }
 
 function Disable-MatrixTheme {
     $script:MatrixMode = $false
-    $Host.UI.RawUI.BackgroundColor = 'Black'
-    $Host.UI.RawUI.ForegroundColor = 'Gray'
+    # Restore the terminal's own default colors (back to the classic
+    # navy background or your Windows Terminal scheme), then repaint.
+    Write-TerminalSeq $OSCreset
+    try { [Console]::ResetColor() } catch { }
+    try { $Host.UI.RawUI.ResetColor() } catch { }
     Clear-MatrixScreen
-    Write-Host "matrix mode off"
+    Write-Host "matrix mode off  (default colors, stock prompt)"
 }
 
 # "matrix" toggles, "matrix on"/"matrix off" force, "matrix help" lists commands.
 function matrix {
-    param([string]$Switch = '')
-    switch ($Switch) {
-        'on'   { Enable-MatrixTheme }
-        'off'  { Disable-MatrixTheme }
-        'help' { matrix-help }
-        default {
-            if ($script:MatrixMode) { Disable-MatrixTheme } else { Enable-MatrixTheme }
-        }
+    param([string]$Action = '')
+    # NOTE: the parameter must NOT be named $Switch. Inside a switch
+    # statement PowerShell's automatic $switch variable shadows it, so
+    # the switch silently matches nothing. We use if/elseif instead.
+    if ($Action -eq 'on') {
+        Enable-MatrixTheme
+    } elseif ($Action -eq 'off') {
+        Disable-MatrixTheme
+    } elseif ($Action -eq 'help') {
+        matrix-help
+    } else {
+        if ($script:MatrixMode) { Disable-MatrixTheme } else { Enable-MatrixTheme }
     }
 }
 
