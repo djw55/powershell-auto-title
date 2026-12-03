@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>powershell-auto-title — Matrix Control Panel</title>
+<style>
+  :root {
+    --bg: #000000;
+    --green: #00ff41;
+    --green-dim: #00a028;
+    --white: #cddcd2;
+    --white-dim: #82968c;
+    --panel: #050d06;
+    --border: #12381b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--white);
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { color: var(--green); font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { color: var(--green); font-size: 1.1rem; margin: 34px 0 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .sub { color: var(--white-dim); margin: 0 0 24px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px; margin: 12px 0; }
+  code, .cmd { color: var(--green); }
+  .cmd { display: block; background: #020a03; border-left: 3px solid var(--green); padding: 8px 12px; margin: 6px 0; }
+  .dim { color: var(--white-dim); }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid #1c4426; }
+  .sw-green  { background: #00ff41; }
+  .sw-gdim   { background: #00a028; }
+  .sw-white  { background: #cddcd2; }
+  .sw-wdim   { background: #82968c; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--green-dim); font-weight: normal; }
+  .row-toggle td:first-child { color: var(--green); white-space: nowrap; }
+  .copy { background: none; border: 1px solid var(--green-dim); color: var(--green); font: inherit; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+  .copy:hover { background: var(--green); color: #000; }
+  .badge { color: var(--white-dim); font-size: .8rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>powershell-auto-title</h1>
+  <p class="sub">Matrix control panel &mdash; everything the profile can do, and how to turn it on or off.</p>
+
+  <div class="panel">
+    <strong>Prompt preview</strong>
+    <div class="cmd" id="preview">C:\...\powershell-auto-title (main*) <span class="dim">Riggs</span> ❯</div>
+    <span class="badge">green path &middot; dim-green git branch with <code>*</code> when dirty &middot; faint-white machine name &middot; green arrow</span>
+  </div>
+
+  <h2>Palette</h2>
+  <table>
+    <tr><th>Swatch</th><th>Name</th><th>Hex</th><th>Used for</th></tr>
+    <tr><td><span class="swatch sw-green"></span></td><td class="row-toggle">Green</td><td>#00FF41</td><td>path, prompt arrow, dirs, rain heads</td></tr>
+    <tr><td><span class="swatch sw-gdim"></span></td><td class="row-toggle">GreenDim</td><td>#00A028</td><td>git branch, executables, rain trails</td></tr>
+    <tr><td><span class="swatch sw-white"></span></td><td class="row-toggle">White</td><td>#CDDCD2</td><td>dirty mark, highlights</td></tr>
+    <tr><td><span class="swatch sw-wdim"></span></td><td class="row-toggle">WhiteDim</td><td>#82968C</td><td>machine label, parens, plain files</td></tr>
+  </table>
+
+  <h2>Toggles</h2>
+  <p class="dim">Edit the top of <code>profile.ps1</code> to change a default. Flip theme live with <code>matrix</code>.</p>
+  <table>
+    <tr class="row-toggle"><td>$MatrixMode</td><td>$true</td><td>Matrix colors vs. stock <code>PS C:\...&gt;</code></td></tr>
+    <tr class="row-toggle"><td>$MatrixRainBanner</td><td>$true</td><td>Digital-rain animation when a tab opens</td></tr>
+    <tr class="row-toggle"><td>$GitIndicator</td><td>$true</td><td>Show git branch + <code>*</code> (uncommitted changes) in the prompt</td></tr>
+    <tr class="row-toggle"><td>$MatrixLister</td><td>$true</td><td>Colorize <code>ls</code>/<code>dir</code> output</td></tr>
+    <tr class="row-toggle"><td>$PathMaxFolders</td><td>4</td><td>Shorten long paths to the last N folders (0 = full path)</td></tr>
+  </table>
+
+  <h2>Live commands</h2>
+  <table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>matrix</code></td><td>Toggle matrix mode on/off</td></tr>
+    <tr><td><code>matrix on</code> / <code>matrix off</code></td><td>Force matrix mode</td></tr>
+    <tr><td><code>matrix help</code> (or <code>mhelp</code>)</td><td>List every matrix command</td></tr>
+    <tr><td><code>mecho hello</code></td><td>Typewriter-style green echo</td></tr>
+    <tr><td><code>ls</code> / <code>dir</code></td><td>Colorized listing (green dirs, dim files)</td></tr>
+    <tr><td><code>rain</code></td><td>Replay the digital-rain animation</td></tr>
+  </table>
+
+  <h2>Install</h2>
+  <p class="dim">Save <code>profile.ps1</code> as your PowerShell profile (or append its contents), then open a new tab.</p>
+  <table>
+    <tr><th>Shell</th><th>Profile path</th></tr>
+    <tr><td>Windows PowerShell 5.1</td><td><code>C:\Users\&lt;you&gt;\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1</code></td></tr>
+    <tr><td>PowerShell 7</td><td><code>C:\Users\&lt;you&gt;\Documents\PowerShell\Microsoft.PowerShell_profile.ps1</code></td></tr>
+  </table>
+  <p class="dim">One-liner to install (PowerShell 5.1):</p>
+  <div class="cmd" id="install-cmd">notepad $PROFILE</div>
+  <button class="copy" onclick="copyCmd('install-cmd')">Copy</button>
+
+  <h2>Fonts</h2>
+  <p class="dim">The profile can't change the font (that's a Windows Terminal setting). Cascadia Mono (the default) looks great; install a Nerd Font for the chevron <code>❯</code> arrow in PowerShell 7. The classic console falls back to a plain <code>&gt;</code>.</p>
+
+  <p class="badge">This page is a reference only &mdash; changes happen inside <code>profile.ps1</code> or at the prompt.</p>
+</div>
+<script>
+function copyCmd(id) {
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.textContent.trim());
+}
+</script>
+</body>
+</html>
