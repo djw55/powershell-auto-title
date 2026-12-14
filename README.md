@@ -131,6 +131,45 @@ say to pretty-case it, edit this line at the top of `profile.ps1`:
 $TitleMachine = "MyPC"
 ```
 
+## Save & restore your window layout
+
+The profile now remembers which folder every window is in, so you can
+tear down all your windows (or reboot) and reopen them exactly where
+they were.
+
+Every window writes its current folder to `state\<pid>.txt` on each
+`cd` (keyed by the PowerShell process id, so a closed window drops out
+automatically). Three commands manage the layout:
+
+```powershell
+save-windows      # snapshot every open window's folder into windows.json
+restore-windows   # reopen each folder as a Windows Terminal tab
+windows           # show the current saved layout
+```
+
+`restore-windows` opens one `wt` tab per folder (falling back to classic
+console windows when Windows Terminal is missing). If you don't want to
+touch anything yet, run `restore-windows -DryRun` to see the exact
+`wt` command it would issue.
+
+There is also a standalone [restore-windows.ps1](restore-windows.ps1) that
+needs no profile at all — handy right after a fresh reboot, before the
+profile is installed:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File restore-windows.ps1
+```
+
+Layout files live next to this profile (point `$WindowLayoutDir`
+elsewhere at the top of `profile.ps1` if you prefer):
+
+- `windows.json` — the canonical layout (name + path per window)
+- `state\` — transient per-window reports, gitignored
+
+`windows.json` is seeded with the project folders under `C:\temp\vibin`;
+edit it by hand or run `save-windows` once the profile is installed to
+capture your real windows.
+
 ## How it works
 
 PowerShell calls the `prompt` function after every command. This overrides

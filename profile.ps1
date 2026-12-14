@@ -44,6 +44,17 @@ $PathMaxFolders = 4
 $TitleMachine = [System.Net.Dns]::GetHostName()
 
 # ------------------------------------------------------------------
+# Window layout (save/restore). Every window writes its current folder
+# to state\<pid>.txt on each prompt; `save-windows` folds every live
+# window's folder into windows.json; `restore-windows` reopens them.
+# ------------------------------------------------------------------
+# Folder that holds windows.json and the state/ files. Point this at
+# your autoPS project dir so the layout is versioned with the profile.
+$WindowLayoutDir  = 'C:\temp\vibin\powershell-auto-title'
+$WindowLayoutFile = Join-Path $WindowLayoutDir 'windows.json'
+$WindowStateDir   = Join-Path $WindowLayoutDir 'state'
+
+# ------------------------------------------------------------------
 # Matrix palette (ANSI 24-bit truecolor). Tweak these to taste.
 # ------------------------------------------------------------------
 $ESC = [char]27
@@ -73,6 +84,10 @@ $Arrow = if ($env:WT_SESSION -or $env:TERM_PROGRAM) { [char]0x276F } else { '>' 
 
 # Is git available on PATH? (checked once, cheap)
 $script:GitAvailable = [bool](Get-Command git -ErrorAction SilentlyContinue)
+
+# Last folder this window reported, so the prompt only rewrites the
+# state file when the folder actually changes.
+$script:LastReportedPath = $null
 
 # ------------------------------------------------------------------
 # Enable ANSI/VT processing in the legacy console host.
@@ -146,6 +161,18 @@ function prompt {
 
     # Window/tab title (always applied, Matrix mode or not)
     $host.UI.RawUI.WindowTitle = '"{0}" - {1}' -f $loc, $TitleMachine
+
+    # Report this window's folder for save-windows (filesystem only,
+    # written once per change; live-PID cross-reference keeps it honest).
+    try {
+        if ($WindowStateDir -and $loc.Path -match '^[A-Za-z]:\\' -and $loc.Path -ne $script:LastReportedPath) {
+            if (-not (Test-Path -LiteralPath $WindowStateDir)) {
+                New-Item -ItemType Directory -Path $WindowStateDir -Force | Out-Null
+            }
+            Set-Content -LiteralPath (Join-Path $WindowStateDir ($PID.ToString() + '.txt')) -Value $loc.Path -ErrorAction Stop
+            $script:LastReportedPath = $loc.Path
+        }
+    } catch { }
 
     if (-not $MatrixMode) {
         return "PS $loc$('>' * ($NestedPromptLevel + 1)) "
@@ -299,6 +326,9 @@ function matrix-help {
     Write-Host "  $($m.WhiteDim)mecho <text>$($m.Reset)         typewriter text (matrix-echo)"
     Write-Host "  $($m.WhiteDim)ls | dir$($m.Reset)             colorized listing"
     Write-Host "  $($m.WhiteDim)rain$($m.Reset)                 replay the digital rain"
+    Write-Host "  $($m.WhiteDim)save-windows$($m.Reset)         snapshot open windows' folders"
+    Write-Host "  $($m.WhiteDim)restore-windows$($m.Reset)      reopen them in Windows Terminal"
+    Write-Host "  $($m.WhiteDim)windows$($m.Reset)              show the saved layout"
     Write-Host ''
     Write-Host "$($m.Green)toggles (edit the top of profile.ps1):$($m.Reset)"
     Write-Host "  $($m.WhiteDim)MatrixMode, MatrixRainBanner, GitIndicator, MatrixLister, PathMaxFolders$($m.Reset)"
@@ -346,6 +376,99 @@ function rain {
     Show-MatrixRain -DurationMs 1200
     Clear-MatrixScreen
 }
+
+# ------------------------------------------------------------------
+# Window layout: save / restore / show
+# ------------------------------------------------------------------
+function Get-AutoPSWindows {
+    # Read windows.json (the canonical layout) if it exists.
+    if (-not (Test-Path -LiteralPath $WindowLayoutFile)) { return @() }
+    try {
+        $raw = Get-Content -LiteralPath $WindowLayoutFile -Raw
+        if ($raw.Trim()) {
+            return @($raw | ConvertFrom-Json)
+        }
+    } catch { }
+    return @()
+}
+
+function Save-AutoPSWindows {
+    # Snapshot every LIVE window's current folder into windows.json.
+    # Only folders of currently-running powershell/pwsh processes count,
+    # so a closed window drops out automatically. Requires the profile
+    # (which writes state\<pid>.txt) to be loaded in those windows.
+    $liveIds = @(Get-Process powershell, pwsh -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    if (-not (Test-Path -LiteralPath $WindowStateDir)) {
+        Write-Host "no window state yet - is this profile installed in your windows?"
+        return
+    }
+    $dirs = @()
+    foreach ($f in Get-ChildItem -LiteralPath $WindowStateDir -Filter '*.txt') {
+        $pidKey = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
+        if ($pidKey -notin $liveIds) { continue }   # window closed: skip
+        $p = (Get-Content -LiteralPath $f.FullName -Raw).Trim()
+        if ($p -and $p -notin $dirs) { $dirs += $p }
+    }
+    if ($dirs.Count -eq 0) {
+        Write-Host "no live windows reported a folder"
+        return
+    }
+    $layout = @($dirs | Sort-Object | ForEach-Object {
+        $name = Split-Path -Leaf $_
+        if (-not $name) { $name = $_ }
+        [pscustomobject]@{ name = $name; path = $_ }
+    })
+    $layout | ConvertTo-Json | Set-Content -LiteralPath $WindowLayoutFile -Encoding UTF8
+    Write-Host ("saved {0} window(s) to {1}" -f $layout.Count, $WindowLayoutFile)
+}
+
+function Restore-AutoPSWindows {
+    [CmdletBinding()]
+    param([switch]$DryRun)
+    # Reopen each folder in windows.json as a Windows Terminal tab.
+    $windows = Get-AutoPSWindows
+    if ($windows.Count -eq 0) {
+        Write-Host "windows.json is empty or missing - run save-windows first"
+        return
+    }
+    $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
+    if (-not $wt) {
+        Write-Host "Windows Terminal (wt) not found; opening classic console windows..."
+        foreach ($w in $windows) {
+            if ($DryRun) { Write-Host ("would open: " + $w.path); continue }
+            Start-Process powershell -ArgumentList '-NoExit', '-Command', ("Set-Location -LiteralPath '{0}'" -f ($w.path -replace "'", "''"))
+        }
+        return
+    }
+    # One wt.exe call builds the whole tab set atomically (no race).
+    $wtArgs = @()
+    foreach ($w in $windows) {
+        $wtArgs += 'new-tab'
+        $wtArgs += '--title'; $wtArgs += $w.name
+        $wtArgs += '-d';      $wtArgs += $w.path
+        $wtArgs += ';'
+    }
+    if ($wtArgs.Count -gt 0) { $wtArgs = $wtArgs[0..($wtArgs.Count - 2)] }   # drop trailing ';'
+    if ($DryRun) {
+        Write-Host ("would run: wt " + ($wtArgs -join ' '))
+        return
+    }
+    & $wt.Source $wtArgs
+    Write-Host ("opened {0} window(s) in Windows Terminal" -f $windows.Count)
+}
+
+function Show-AutoPSWindows {
+    $windows = Get-AutoPSWindows
+    if ($windows.Count -eq 0) {
+        Write-Host "windows.json is empty or missing - run save-windows first"
+        return
+    }
+    $windows | ForEach-Object { "{0,-32} {1}" -f $_.name, $_.path }
+}
+
+Set-Alias save-windows    Save-AutoPSWindows
+Set-Alias restore-windows Restore-AutoPSWindows
+Set-Alias windows         Show-AutoPSWindows
 
 # ------------------------------------------------------------------
 # Apply on load (only in a real interactive console).

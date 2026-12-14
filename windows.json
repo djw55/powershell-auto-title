@@ -1,0 +1,11 @@
+[
+  { "name": "domainbuilds", "path": "C:\\temp\\vibin\\domainbuilds" },
+  { "name": "fafo", "path": "C:\\temp\\vibin\\fafo" },
+  { "name": "LastManStanding", "path": "C:\\temp\\vibin\\LastManStanding" },
+  { "name": "LastManStanding-postgres", "path": "C:\\temp\\vibin\\LastManStanding-postgres" },
+  { "name": "LastManStanding-web-deploy", "path": "C:\\temp\\vibin\\LastManStanding-web-deploy" },
+  { "name": "plankx", "path": "C:\\temp\\vibin\\plankx" },
+  { "name": "potomacexteriors", "path": "C:\\temp\\vibin\\potomacexteriors" },
+  { "name": "powershell-auto-title", "path": "C:\\temp\\vibin\\powershell-auto-title" },
+  { "name": "sitefix", "path": "C:\\temp\\vibin\\sitefix" }
+]
