@@ -101,6 +101,10 @@ Windows Terminal default, is great. For fancier prompt glyphs (like the
 chevron arrow in PowerShell 7), install any Nerd Font and set it as the
 profile's font face.
 
+The default font size is 19 pt, set on the Windows PowerShell profile in
+`settings.json` (the Windows Terminal config shipped with this repo). Change
+`"font": { "size": N }` there and open a new tab to pick it up.
+
 ## Why
 
 By default, Windows Terminal names every PowerShell tab "Windows
